@@ -84,15 +84,20 @@ def service_answer(question, history, background, expanded=False):
     sources = service_sources()
     query = question
     if expanded:
+        appointment = r"预约|约号|挂号|约门诊|约个号|约医生|约专家|约诊"
+        cancelling = re.search("取消|爽约|没去|不去了|退号", question)
+        current_booking = re.search(appointment, question)
         if "签到" in question and re.search("带|凭证|需要|资料|证件", question):
             query += " 就诊当日签到 携带材料"
-        if re.search("取消|改约|爽约|没去", question) and any("预约" in h for h in history[-3:]):
-            query += " 取消预约 提前"
+        if cancelling and (current_booking or any(re.search(appointment, h) for h in history[-3:])):
+            query += " 取消预约 就诊前"
+        if re.search("复诊|复查|再次就诊|再去看", question) and re.search("带|携|拿|准备|资料|材料|病历", question):
+            query += " 复诊患者 携带既往病历 检查报告"
         if "过号" in question:
             query += " 过号重新签到"
         if re.search("教学|脱敏|隐私|去标识", question) and re.search("病例|病历|真实姓名", question):
             query += " 教学病历数据 去标识化"
-        if re.search("多久|多长时间|几天|多少天", question) and "预约" in question and "取消" not in question:
+        if re.search("多久|多长时间|几天|多少天|提前|最早", question) and current_booking and not cancelling:
             query += " 预约挂号 开放号源"
     hits = service_search().search(query)
     hits = [h for h in hits if h[2] >= .18 and h[3] >= 2 and h[1]+h[3] >= 6]
@@ -105,7 +110,7 @@ def service_answer(question, history, background, expanded=False):
     response = dict(query=question, state={"population":"模拟服务场景","topic":"门诊流程与资料管理"},
                     ids=[], sources=[], action="insufficient", text="示例制度里没有足够依据，请以实际医院公布的规则为准。",
                     trace={"mode":"service","retrieved":[h[0] for h in hits]})
-    if re.search("真实医院|实际医院|我院|这家医院|人民医院|附属医院|协和医院|挂号费|退费|收费|费用|多少钱",question):
+    if re.search("真实医院|实际医院|我院|这家医院|人民医院|附属医院|协和医院|挂号费|退费|收费|费用|多少钱|改约|改期|银行卡|机票|车票|酒店",question):
         response["text"]="当前可查的是教学用模拟制度。具体医院的办理规则请查询该医院的公告。"
         return response
     if not hits:

@@ -30,7 +30,7 @@ function planTurn(input, previous = {}) {
   if (!query) return result("clarify", "请写下想了解的问题。");
   // An explicit population supersedes the previous turn. A short follow-up inherits it.
   const named = [["父亲", /我爸|父亲/], ["母亲", /我妈|母亲/], ["姐姐", /姐姐/]].find(([, pattern]) => pattern.test(query));
-  const group = [["孕产或哺乳期", /孕|妊娠|哺乳|产后/], ["未成年人", /小孩|儿童|孩子|未成年|小朋友|宝宝|婴儿|幼儿|小学生|青少年|(?<!\d)(?:[0-9]|1[0-7])岁/], ["合并其他疾病", /肾病|肾功能|透析|心衰|肾衰|肾移植/]].find(([, pattern]) => pattern.test(query));
+  const group = [["孕产或哺乳期", /孕|妊娠|哺乳|产后/], ["未成年人", /小孩|儿童|孩子|未成年|小朋友|宝宝|婴儿|幼儿|小学生|青少年|(?<!\d)(?:[0-9]|1[0-7])周?岁|(?<![零一二两三四五六七八九十])(?:[一二两三四五六七八九]|十[一二三四五六七]?)周?岁/], ["合并其他疾病", /肾病|肾功能|透析|心衰|肾衰|肾移植/]].find(([, pattern]) => pattern.test(query));
   if (named) {
     state.subject = named[0];
     state.population = group?.[0] || state.profiles[state.subject] || "普通成人";
@@ -67,6 +67,14 @@ function planTurn(input, previous = {}) {
     return result("answer", "", ["minutes"]);
   if (state.topic === "测量" && /^(那)?(早上|晚上|早晚)呢/.test(query))
     return result("answer", "", ["timing"]);
+  if (state.topic === "测量" && /先量|先测|再量|再测/.test(query) && /吃饭|饭前|饭后|早饭|早上/.test(query))
+    return result("answer", "", ["timing"]);
+  if (state.topic === "测量" && /留哪|记哪|连着[测量]|连续[测量]/.test(query))
+    return result("answer", "", ["record"]);
+  if (/练肌肉|练力量|练哑铃|举铁/.test(query))
+    return result("answer", "", ["strength"]);
+  if (/钠|食盐/.test(query) && /折算|换算|算成|折合|相当于|等于/.test(query))
+    return result("answer", "", ["label"]);
   const genericFollowup = /^(那|那么)?(具体呢|然后呢|怎么做|还有呢|这个呢|也一样吗)[？?。！!]*$/.test(query);
   if (genericFollowup || (state.topic !== "测量" && /^(那|那么)?要?怎么记[？?。]*$/.test(query)))
     return result("clarify", state.topic ? "你想进一步了解" + state.topic + "的哪一步？可以告诉我具体想问的动作或资料。" : "你指的是血压读数、日常饮食，还是复诊资料？");

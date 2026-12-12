@@ -66,10 +66,33 @@ def plot_iteration():
     plt.close(fig)
 
 
+def plot_followups():
+    previous, current = read("iteration-before.json"), read("iteration-replay.json")
+    fig, ax = plt.subplots(figsize=(8.2, 3.6), layout="constrained")
+    for i, (run, label, color) in enumerate([
+            (previous, "Original", "#72849a"), (current, "Iteration 2", "#126b59")]):
+        metrics = run["additional"]["metrics"]
+        values = [metrics["correct"] / metrics["n"],
+                  metrics["followups_correct"] / metrics["followups"], metrics["citation_f1"]]
+        bars = ax.barh([x + (.5 - i) * .3 for x in range(3)],
+                       [value * 100 for value in values], .3, color=color, label=label)
+        ax.bar_label(bars, fmt="%.1f", padding=4, fontsize=9)
+    ax.set(yticks=[0, 1, 2], yticklabels=["Citation F1", "Follow-ups (15)", "All turns (20)"],
+           xticks=range(0, 101, 20), xlim=(0, 111), xlabel="Percent",
+           title="Five new conversations · First evaluation")
+    ax.grid(axis="x", alpha=.2)
+    ax.set_axisbelow(True)
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    ax.legend(loc="upper center", bbox_to_anchor=(.5, -.18), ncol=2, frameon=False)
+    fig.savefig(RESULTS / "iteration-followups.png", dpi=160, bbox_inches="tight")
+    plt.close(fig)
+
+
 if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--iteration", action="store_true", help="Plot the expansion versus the previous release")
     if parser.parse_args().iteration:
         plot_iteration()
+        plot_followups()
     else:
         plot()

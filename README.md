@@ -17,7 +17,7 @@
 - Demo　按 README 启动模型和 FastAPI 后，在本机访问 [http://127.0.0.1:8000](http://127.0.0.1:8000/)。[运行说明](./README.md#在本机运行)
 - Demo 截图　[连续追问](./results/iteration-demo.png) · [一次提问分项引用](./results/iteration-multi.png) · [模拟门诊原文定位](./results/fusion-demo.png)
 - 报告　[SZ2615068-冒鑫焱-01-NLP.md](./SZ2615068-冒鑫焱-01-NLP.md)
-- 迭代日志　[第 1 次 · 扩充语料与多轮问答](./SZ2615068-冒鑫焱-01-NLP-迭代1.md)
+- 迭代日志　[第 1 次 · 扩充语料与多轮问答](./SZ2615068-冒鑫焱-01-NLP-迭代1.md) · [第 2 次 · 口语追问与模拟门诊](./SZ2615068-冒鑫焱-01-NLP-迭代2.md)
 - 附录　[评测题集](./eval/) · [逐题结果与实验曲线](./results/)
 
 本次为 2026 年 NLP 综合作业的进度更新，通过个人 Fork 向课程仓库提交。独立仓库提供完整代码、复现步骤和实验报告。
@@ -29,7 +29,8 @@
 - 多轮对话　保留最近 12 轮提问及引用，支持切换咨询对象、一次问多个问题、点击相关问题继续交流。健康教育模式每轮最多处理 3 个子问题，分别列出要点、说明和出处。
 - 适用范围　提供一般成人慢病健康教育。缺少依据时澄清或拒答，个人诊断和调药交给医生判断。模拟门诊规则只用于课程演示。
 - 长文验证　通过 FastAPI 发送追问及背景，模型实际接收 34,267 tokens 并选中目标证据。把同一问题的证据移至开头、中间、末尾也分别命中。[接口记录](./results/iteration-long.json) · [位置测试](./results/iteration-positions.json)
-- 对话表现　从原融合版到扩充版，60 轮开发对话从 19 轮通过增至 60 轮。另取 24 轮口语对话，首次测试从 6 轮增至 17 轮，其中 18 轮追问从 5 轮增至 12 轮。通过要求回答方式和全部引用同时正确。
+- 对话表现　第二次迭代后，用 5 组共 20 轮新对话对照原融合版，通过轮数从 9 增至 19，其中 15 轮追问从 7 增至 14。通过要求回答方式和全部引用同时正确。[新题](./eval/additional.json) · [逐轮结果](./results/iteration-replay.json)
+- 回归验证　60 轮开发对话全部通过。另一批 24 轮口语题从原融合版 6 轮通过，到第一次扩充后通过 17 轮，修复已知错误再测通过 24 轮。回归和首次测试分开报告。
 - 检索表现　同一组 100 道 cMedQA2 官方测试题中，正确候选排在第一位的题数从 59 降到 57，排在前三位的题数从 70 升到 71。该实验只测候选排序。自建题成绩不能作为临床准确率。
 
 ![同一轮关于袖带和上臂位置的两个问题，各自有可查的出处](./results/iteration-multi.png)
@@ -100,6 +101,7 @@ $py = ".\.venv\Scripts\python.exe"
 & $py long_context.py --api-url http://127.0.0.1:8000
 & $py -m pip install matplotlib==3.10.3
 & $py plot_results.py --iteration
+& $py -m unittest -q test_dialogue
 node check.cjs
 ```
 
@@ -116,10 +118,13 @@ git -C ../medical-rag-baseline checkout --detach 220c4ba37068cd4b6346f992ab7eb96
 
 | 文件 | 可核查内容 |
 |---|---|
+| [20 轮新对话](./eval/additional.json) · [本轮结果](./results/iteration-replay.json) · [对比图](./results/iteration-followups.png) | 与原融合版比较，包含新问法、同题回归和 60 个界面示例的检查 |
 | [60 轮开发对话](./eval/conversations.json) · [24 轮口语对话](./eval/transfer.json) | 每组按真实顺序输入，保留上一轮的实际预测，避免使用标准答案代替历史 |
 | [旧版](./results/iteration-before.json) · [扩充版](./results/iteration-after.json) | 各轮行为、引用、模型输入长度、错误数和汇总指标 |
 | [新索引统计](./results/corpus.json) · [官方抽样](./results/cmedqa-expanded.json) | 语料规模和首个正确候选排名 |
 | [对比图](./results/iteration-comparison.png) | 对话表现与检索命中曲线 |
+
+当前版本的 `evaluate_iteration.py` 生成 `iteration-replay.json`。第一次扩充的 `iteration-after.json` 单独保留，可在独立仓库的 [09cec40](https://github.com/mao04-min/medical-rag-qa/tree/09cec401827a48d0f7368627bd3a8eb33b6048de) 中建库并运行当时的同名评测脚本复现。运行 `plot_results.py --iteration` 同时生成两轮的图。7 项 Python 单元测试和 Node 脚本自检均可脱离模型运行。
 
 ### 历史实验
 

@@ -69,7 +69,7 @@ def main():
         counts = dict(db.execute("SELECT kind, count(*) FROM doc GROUP BY kind"))
     if (counts["qa"], counts["guide"]) != expected or len(FACTS) != counts["guide"]:
         raise RuntimeError(f"Expected QA and evidence counts {expected}, got {counts}")
-    suites = {"conversations": read("conversations.json"), "transfer": read("transfer.json")}
+    suites = {suite: read(f"{suite}.json") for suite in ("conversations", "transfer", "additional")}
     for suite, collection in [("heldout", "guide"), ("service", "service")]:
         suites[suite] = [
             dict(name=t["id"], history=t.get("history", []), collection=collection, turns=[t])
@@ -86,7 +86,7 @@ def main():
     for name, cases in suites.items():
         results[name] = replay(answer, FACTS, cases, use_memory=not options.previous)
         print(name, results[name]["metrics"], flush=True)
-    output = "iteration-before.json" if options.previous else "iteration-after.json"
+    output = "iteration-before.json" if options.previous else "iteration-replay.json"
     (ROOT / "results" / output).write_text(
         json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
