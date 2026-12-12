@@ -1,4 +1,5 @@
 """Rebuild report figures from the measured JSON outputs."""
+import argparse
 import json
 import matplotlib
 matplotlib.use("Agg")
@@ -35,5 +36,40 @@ def plot():
     fig.savefig(RESULTS/"comparison.png",dpi=180,bbox_inches="tight")
 
 
+def plot_iteration():
+    old, new = read("iteration-before.json"), read("iteration-after.json")
+    benchmarks = [read("cmedqa.json"), read("cmedqa-expanded.json")]
+    assert benchmarks[0]["question_ids"] == benchmarks[1]["question_ids"]
+    fig, (left, right) = plt.subplots(1, 2, figsize=(10.6, 4), layout="constrained")
+    for i, (run, bench, label, color) in enumerate(zip(
+            [old, new], benchmarks, ["Previous", "Expanded"], ["#72849a", "#126b59"])):
+        dev, extra = [run[k]["metrics"] for k in ("conversations", "transfer")]
+        values = [m["correct"] / m["n"] for m in (dev, extra)]
+        values += [extra["followups_correct"] / extra["followups"], extra["citation_f1"]]
+        bars = left.bar([x + (i - .5) * .36 for x in range(4)],
+                        [100 * value for value in values], .36, color=color, label=label)
+        left.bar_label(bars, fmt="%.1f", fontsize=9)
+        ranks = bench["metrics"]["tfidf_1_2gram"]["hit_at_k"]
+        right.plot([int(k) for k in ranks], [100 * v for v in ranks.values()],
+                   "o-" if i else "s--", color=color, label=label, linewidth=2)
+    left.set(xticks=range(4), xticklabels=["Dev\n60 turns", "New\n24 turns",
+             "New follow-ups\n18 turns", "New\ncitation F1"], ylim=(0, 115),
+             title="Dialogue accuracy and citation F1", ylabel="Percent")
+    right.set(xticks=[1, 3, 5, 10], ylim=(50, 85), xlabel="Candidates retained (k)",
+              ylabel="Hit rate (%)", title="cMedQA2 · Same 100 test questions")
+    for ax in (left, right):
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.grid(axis="y", alpha=.18)
+        ax.set_axisbelow(True)
+        ax.legend(loc="upper right" if ax is left else "lower right", fontsize=9)
+    fig.savefig(RESULTS / "iteration-comparison.png", dpi=160, bbox_inches="tight")
+    plt.close(fig)
+
+
 if __name__=="__main__":
-    plot()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--iteration", action="store_true", help="Plot the expansion versus the previous release")
+    if parser.parse_args().iteration:
+        plot_iteration()
+    else:
+        plot()
