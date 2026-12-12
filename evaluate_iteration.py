@@ -83,10 +83,15 @@ def main():
             for key, row in FACTS.items()
         ]
     results = {"index": counts}
+    if not options.previous:
+        from literature import counts as library_counts
+        results["library"] = library_counts()
+        if not results["library"]["questions"] or not results["library"]["passages"]:
+            raise RuntimeError("Run python qa_library.py and python build_references.py first")
     for name, cases in suites.items():
         results[name] = replay(answer, FACTS, cases, use_memory=not options.previous)
         print(name, results[name]["metrics"], flush=True)
-    output = "iteration-before.json" if options.previous else "iteration-replay.json"
+    output = "iteration-before.json" if options.previous else "iteration-final.json"
     (ROOT / "results" / output).write_text(
         json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 

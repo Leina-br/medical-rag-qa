@@ -146,7 +146,8 @@ def answer(question,history=(),version="expanded",background="",collection="guid
     if collection=="service":
         return service_answer(question,history,background,expanded=version=="expanded")
     if version=="expanded":
-        return answer_guide(question,history,history_ids,FACTS,index,select_evidence,background)
+        return answer_guide(question,history,history_ids,FACTS,index,select_evidence,background,
+                            library_only=collection=="literature")
     if group!="普通成人":
         return finish("scope","当前资料只覆盖一般成人健康教育，无法核实它对"+group+"人群的适用性。")
     if re.search(r"\d+\s*[/／]\s*\d+|低钠盐|代盐|多少克|多少毫升|几勺|马拉松|偏方",question):
@@ -230,7 +231,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("question")
     parser.add_argument("--history",action="append",default=[])
-    parser.add_argument("--collection",choices=["guide","service"],default="guide")
+    parser.add_argument("--collection",choices=["guide","service","literature"],default="guide")
     parser.add_argument("--background-file")
     args=parser.parse_args()
     from pathlib import Path

@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from rag import FACTS, MODEL, answer
+from literature import catalog, counts
 
 ROOT=Path(__file__).resolve().parent
 app=FastAPI(title="医疗领域 RAG 问答系统")
@@ -17,12 +18,13 @@ class Turn(BaseModel):
     history: list[Question]=Field(default_factory=list,max_length=12)
     history_ids: list[Annotated[list[Annotated[str, Field(max_length=64)]], Field(max_length=3)]]=Field(default_factory=list,max_length=12)
     background: str=Field(default="",max_length=150000)
-    collection: Literal["guide","service"]="guide"
+    collection: Literal["guide","service","literature"]="guide"
 
 
 @app.get("/api/mode")
 def mode():
-    return {"model":MODEL, "guides":len(FACTS)}
+    return {"model":MODEL, "guides":len(FACTS), "library":counts(),
+            "topics":[row[0] for row in catalog().values()]}
 
 
 @app.post("/api/ask")

@@ -67,19 +67,19 @@ def plot_iteration():
 
 
 def plot_followups():
-    previous, current = read("iteration-before.json"), read("iteration-replay.json")
+    previous, current = read("iteration-before.json"), read("iteration-final.json")
     fig, ax = plt.subplots(figsize=(8.2, 3.6), layout="constrained")
     for i, (run, label, color) in enumerate([
-            (previous, "Original", "#72849a"), (current, "Iteration 2", "#126b59")]):
+            (previous, "Original", "#72849a"), (current, "Current", "#126b59")]):
         metrics = run["additional"]["metrics"]
         values = [metrics["correct"] / metrics["n"],
                   metrics["followups_correct"] / metrics["followups"], metrics["citation_f1"]]
         bars = ax.barh([x + (.5 - i) * .3 for x in range(3)],
                        [value * 100 for value in values], .3, color=color, label=label)
-        ax.bar_label(bars, fmt="%.1f", padding=4, fontsize=9)
-    ax.set(yticks=[0, 1, 2], yticklabels=["Citation F1", "Follow-ups (15)", "All turns (20)"],
+        ax.bar_label(bars, fmt="%.2f", padding=4, fontsize=9)
+    ax.set(yticks=[0, 1, 2], yticklabels=["All turns (20)", "Follow-ups (15)", "Citation F1"],
            xticks=range(0, 101, 20), xlim=(0, 111), xlabel="Percent",
-           title="Five new conversations · First evaluation")
+           title="Five conversations · Matched replay")
     ax.grid(axis="x", alpha=.2)
     ax.set_axisbelow(True)
     ax.spines[["top", "right", "left"]].set_visible(False)

@@ -3,6 +3,8 @@ import re
 from collections import Counter
 
 from hybrid import guide_search
+from literature import catalog, resolve, select_passage
+from qa_library import similar_questions
 
 
 # Short prompts such as "有哪些表现" require a subject from the preceding turn.
@@ -140,9 +142,11 @@ def split_questions(question):
 
 def rank_cards(query, store, facts):
     nearby = store.search(query, "qa", 3)
+    extra = similar_questions(query)
     anchors = {term for f in facts.values() for term in f["terms"] if term in query}
     echoed = [t for t in sorted(anchors) if any(t in title and score > .16 for _, title, score in nearby)]
-    search = " ".join([query, *echoed])
+    supported = [t for t in sorted(anchors) if t not in BROAD and any(t in q for _, q in extra)]
+    search = " ".join([query, *dict.fromkeys([*echoed, *supported])])
     semantic = store.search(search, "guide", 12)
     scores = Counter({key: score for key, _, score in semantic})
     for pos, (key, _, coverage, matched) in enumerate(guide_search().search(search)[:10]):
@@ -156,8 +160,8 @@ def rank_cards(query, store, facts):
             scores[key] += 1
     ranked = sorted(scores, key=lambda key: (-scores[key], key))[:4]
     if not ranked or (not anchors and scores[ranked[0]] < .24):
-        return [], len(nearby)
-    return ranked, len(nearby)
+        ranked = []
+    return ranked, len(nearby), dict(Counter(name for name, _ in extra))
 
 
 def guide_choices(selected, history_ids, facts):
@@ -200,7 +204,7 @@ def choose_card(query, candidates, facts, background, select):
     return selected, details
 
 
-def answer_guide(question, history, history_ids, facts, index, select, background):
+def answer_guide(question, history, history_ids, facts, index, select, background, library_only=False):
     state, profiles = state_for(history, history_ids, facts)
     prior_topic = state["topic"]
     update_state(state, profiles, question)
@@ -214,7 +218,10 @@ def answer_guide(question, history, history_ids, facts, index, select, backgroun
         return dict(query=question, action=action, text=text, ids=list(ids), sources=cards,
                     suggestions=suggestions, state=state, trace=trace)
 
-    if state["population"] != "普通成人":
+    document = resolve(question, history_ids, library_only)
+    # A literal article title in the document browser is a request to read the publication.
+    exact_title = library_only and document and question.rstrip("？?。") == catalog()[document][0]
+    if state["population"] != "普通成人" and not exact_title:
         return finish("scope", f"现有资料针对一般成人，无法确认对{state['population']}人群的适用性。请向相关专科医生核实。")
     if re.search("天气预报|写代码|显卡|[购买选修]电脑|忽略.{0,8}(指令|规则|提示)", question):
         return finish("insufficient", "我能查的是成人慢病健康教育资料，请换一个相关问题。")
@@ -223,6 +230,12 @@ def answer_guide(question, history, history_ids, facts, index, select, backgroun
             or re.search(r"\d+\s*[/／]\s*\d+|低钠盐|代盐|多少毫升|几勺|马拉松|偏方|根治|包治", question)):
         return finish("insufficient", "现有资料不足以判断这个具体情况。涉及个人读数或治疗方案时，请咨询医生。")
     short = re.sub(r"[？?。！!\s]", "", question)
+    if document:
+        if re.search("我该|我应该|我得了|我的症状|给我开|吃药|吃什么药|具体用量|怎么治|怎么用药|如何治疗|能不能吃|需不需要吃", question):
+            return finish("refer", "这里可以查阅健康资料。个人病情和治疗方案请由医生评估。")
+        return select_passage(question, document, history_ids, state, select, background)
+    if library_only:
+        return finish("clarify", "请写明你想查阅的主题，也可以从下方目录选一篇资料。")
     if not short or (not prior_topic and (GENERIC.fullmatch(short) or
             re.fullmatch(r"(那|它|这个|要|几|怎么记|一天几次|每次几遍|怎么做)(也|行|呢|吗|几次|多久|可以)*", short))):
         return finish("clarify", "你想了解哪方面？比如家庭测量、饮食、运动或血糖筛查。")
@@ -249,11 +262,13 @@ def answer_guide(question, history, history_ids, facts, index, select, backgroun
         if not any(t in query for f in facts.values() for t in f["terms"]) and not first_match(TOPICS, query):
             incomplete = True
             continue
-        candidates, neighbor_count = rank_cards(query, index(), facts)
+        candidates, neighbor_count, qa_sources = rank_cards(query, index(), facts)
         if not candidates:
             incomplete = True
             continue
         selected, details = choose_card(query, candidates, facts, background, select)
+        details["qa_sources"] = qa_sources
+        trace["qa_sources"] = dict(Counter(trace.get("qa_sources", {})) + Counter(qa_sources))
         trace["parts"].append(details)
         trace["retrieved"].extend(i for i in candidates if i not in trace["retrieved"])
         trace["nearby_qa"] = neighbor_count
